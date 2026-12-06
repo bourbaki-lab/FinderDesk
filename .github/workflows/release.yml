@@ -1,0 +1,40 @@
+name: Release macOS Universal Build
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run model & directory regression tests
+        run: |
+          mkdir -p build
+          xcrun swiftc -swift-version 5 Sources/Model.swift Sources/Directory.swift Sources/OpenRequest.swift Tests/main.swift -o build/model-tests
+          ./build/model-tests
+
+      - name: Build Universal FinderDesk.app (arm64 + x86_64)
+        run: |
+          FINDERDESK_UNIVERSAL=1 ./build.sh build
+          mkdir -p dist/FinderDesk
+          ditto build/FinderDesk.app dist/FinderDesk/FinderDesk.app
+          cp README.md LICENSE dist/FinderDesk/
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' build/FinderDesk.app/Contents/Info.plist)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent FinderDesk "FinderDesk-${VERSION}-universal.zip")
+
+      - name: Upload Release Asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/FinderDesk-${{ env.VERSION }}-universal.zip
+          generate_release_notes: true
