@@ -7,19 +7,23 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-release:
+  build-and-test:
     runs-on: macos-15
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - name: Run model & directory regression tests
+      - name: Run model, directory & security regression tests
         run: |
           mkdir -p build
-          xcrun swiftc -swift-version 5 Sources/Model.swift Sources/Directory.swift Sources/OpenRequest.swift Tests/main.swift -o build/model-tests
+          xcrun swiftc -swift-version 5 Sources/Model.swift Sources/Directory.swift Sources/OpenRequest.swift Sources/Favorites.swift Sources/DefaultViewer.swift Tests/main.swift -o build/model-tests
           ./build/model-tests
 
       - name: Build Universal FinderDesk.app (arm64 + x86_64)
@@ -29,12 +33,41 @@ jobs:
           ditto build/FinderDesk.app dist/FinderDesk/FinderDesk.app
           cp README.md LICENSE dist/FinderDesk/
           VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' build/FinderDesk.app/Contents/Info.plist)
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          (cd dist && ditto -c -k --sequesterRsrc --keepParent FinderDesk "FinderDesk-${VERSION}-universal.zip")
+          ARCHIVE="FinderDesk-${VERSION}-universal.zip"
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent FinderDesk "$ARCHIVE" && shasum -a 256 "$ARCHIVE" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
 
-      - name: Upload Release Asset
+      - name: Upload release artifacts
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          files: dist/FinderDesk-${{ env.VERSION }}-universal.zip
+          name: release-assets
+          path: |
+            dist/FinderDesk-*-universal.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  publish-release:
+    needs: build-and-test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-assets
+          path: release-assets
+
+      - name: Verify archive checksum
+        working-directory: release-assets
+        run: sha256sum -c SHA256SUMS.txt
+
+      - name: Upload Release Assets
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: |
+            release-assets/FinderDesk-*-universal.zip
+            release-assets/SHA256SUMS.txt
           generate_release_notes: true

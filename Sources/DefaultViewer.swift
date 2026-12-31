@@ -46,12 +46,18 @@ enum DefaultViewer {
         return DefaultViewerStatus(currentViewer: nil)
     }
 
+    static func shouldDeleteNSFileViewer(for status: DefaultViewerStatus) -> Bool {
+        status.isFinderDeskDefault
+    }
+
     @discardableResult
     static func setEnabled(_ enabled: Bool) -> Bool {
         if enabled {
             let res = runDefaults(["write", "-g", "NSFileViewer", "-string", bundleID])
             return res.code == 0
         } else {
+            // Never clobber another third-party file viewer's NSFileViewer setting.
+            guard shouldDeleteNSFileViewer(for: status()) else { return true }
             let res = runDefaults(["delete", "-g", "NSFileViewer"])
             return res.code == 0 || status().currentViewer == nil
         }

@@ -14,6 +14,7 @@ final class FavoriteNode: NSObject {
     var name: String
     let isRoot: Bool
     var groupChildren: [FavoriteNode]
+    private let ancestorRealPaths: Set<String>
     private var cachedChildren: [FavoriteNode]?
     private var cachedHasSubfolders: Bool?
 
@@ -23,13 +24,20 @@ final class FavoriteNode: NSObject {
         "plugin", "kext", "photoslibrary", "fcpbundle", "localized"
     ]
 
-    init(url: URL, isRoot: Bool = false) {
+    private static func realPath(_ url: URL) -> String {
+        url.resolvingSymlinksInPath().standardizedFileURL.path
+    }
+
+    init(url: URL, isRoot: Bool = false, ancestorRealPaths: Set<String> = []) {
         let cleaned = cleanURL(url)
         self.isGroup = false
         self.url = cleaned
         self.name = folderName(cleaned)
         self.isRoot = isRoot
         self.groupChildren = []
+        var visited = ancestorRealPaths
+        visited.insert(Self.realPath(cleaned))
+        self.ancestorRealPaths = visited
     }
 
     init(groupName: String, children: [FavoriteNode] = [], isRoot: Bool = true) {
@@ -38,6 +46,17 @@ final class FavoriteNode: NSObject {
         self.name = groupName
         self.isRoot = isRoot
         self.groupChildren = children
+        self.ancestorRealPaths = []
+    }
+
+    private func createsSymlinkCycle(entryPath: String) -> Bool {
+        let resolved = Self.realPath(URL(fileURLWithPath: entryPath, isDirectory: true))
+        if ancestorRealPaths.contains(resolved) { return true }
+        let selfReal = Self.realPath(url)
+        if resolved == "/" || selfReal == resolved || selfReal.hasPrefix(resolved + "/") {
+            return true
+        }
+        return false
     }
 
     var children: [FavoriteNode] {
@@ -55,13 +74,21 @@ final class FavoriteNode: NSObject {
         }
         defer { closedir(dir) }
         let fd = dirfd(dir)
+        let prefix = url.path == "/" ? "/" : url.path + "/"
         while let entry = readdir(dir) {
             let entryName = withUnsafePointer(to: entry.pointee.d_name) { ptr in
                 ptr.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
             }
             if entryName == "." || entryName == ".." || entryName.hasPrefix(".") { continue }
             var st = stat()
-            if fstatat(fd, entryName, &st, 0) == 0, (st.st_mode & S_IFMT) == S_IFDIR {
+            guard fstatat(fd, entryName, &st, AT_SYMLINK_NOFOLLOW) == 0 else { continue }
+            if (st.st_mode & S_IFMT) == S_IFLNK {
+                if createsSymlinkCycle(entryPath: prefix + entryName) { continue }
+                var target = stat()
+                guard fstatat(fd, entryName, &target, 0) == 0 else { continue }
+                st = target
+            }
+            if (st.st_mode & S_IFMT) == S_IFDIR {
                 let ext = (entryName as NSString).pathExtension.lowercased()
                 if !Self.packageExts.contains(ext) {
                     cachedHasSubfolders = true
@@ -92,11 +119,18 @@ final class FavoriteNode: NSObject {
             if entryName == "." || entryName == ".." { continue }
             if !showHidden && entryName.hasPrefix(".") { continue }
             var st = stat()
-            if fstatat(fd, entryName, &st, 0) == 0, (st.st_mode & S_IFMT) == S_IFDIR {
+            guard fstatat(fd, entryName, &st, AT_SYMLINK_NOFOLLOW) == 0 else { continue }
+            if (st.st_mode & S_IFMT) == S_IFLNK {
+                if createsSymlinkCycle(entryPath: prefix + entryName) { continue }
+                var target = stat()
+                guard fstatat(fd, entryName, &target, 0) == 0 else { continue }
+                st = target
+            }
+            if (st.st_mode & S_IFMT) == S_IFDIR {
                 let ext = (entryName as NSString).pathExtension.lowercased()
                 if !Self.packageExts.contains(ext) {
                     let childURL = URL(fileURLWithPath: prefix + entryName, isDirectory: true)
-                    items.append(FavoriteNode(url: childURL, isRoot: false))
+                    items.append(FavoriteNode(url: childURL, isRoot: false, ancestorRealPaths: ancestorRealPaths))
                 }
             }
         }

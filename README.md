@@ -16,14 +16,16 @@
 사용자 Mac에서 5초 만에 직접 로컬 빌드해 `~/Applications/FinderDesk.app`에 설치하고 `finderdesk` CLI를 연결합니다. (macOS 13 이상, Xcode Command Line Tools 필요)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bourbaki-lab/FinderDesk/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/bourbaki-lab/FinderDesk/v0.4.1/install.sh | bash
 ```
 
 제거하려면:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bourbaki-lab/FinderDesk/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/bourbaki-lab/FinderDesk/v0.4.1/install.sh | bash -s -- --uninstall
 ```
+
+> 릴리스 ZIP을 직접 받을 경우 [Releases](https://github.com/bourbaki-lab/FinderDesk/releases)에 함께 제공되는 `SHA256SUMS.txt`로 무결성을 검증할 수 있습니다 (`shasum -a 256 -c SHA256SUMS.txt`).
 
 ---
 
@@ -118,7 +120,7 @@ open build/FinderDesk.app
 
 ```bash
 mkdir -p build
-xcrun swiftc -swift-version 5 Sources/Model.swift Sources/Directory.swift Sources/OpenRequest.swift Tests/main.swift -o build/model-tests
+xcrun swiftc -swift-version 5 Sources/Model.swift Sources/Directory.swift Sources/OpenRequest.swift Sources/Favorites.swift Sources/DefaultViewer.swift Tests/main.swift -o build/model-tests
 ./build/model-tests
 ```
 
@@ -136,7 +138,7 @@ xcrun swiftc -swift-version 5 Sources/Model.swift Sources/Directory.swift Source
 Install in one line (compiles locally on your Mac in ~5 seconds — no Gatekeeper warning):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bourbaki-lab/FinderDesk/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/bourbaki-lab/FinderDesk/v0.4.1/install.sh | bash
 ```
 
 MIT License — Bourbaki Lab.

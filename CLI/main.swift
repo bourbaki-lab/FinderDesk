@@ -23,7 +23,7 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 let verb = arguments.isEmpty ? "activate" : arguments.removeFirst()
 if ["-h", "--help", "help"].contains(verb) { print(usage); exit(0) }
 if ["-v", "--version", "version"].contains(verb) {
-    let ver = (Bundle(url: bundle)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.4.0"
+    let ver = (Bundle(url: bundle)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.4.1"
     print("FinderDesk \(ver)")
     exit(0)
 }

@@ -31,7 +31,7 @@ fi
 
 cp Resources/Info.plist "$bundle/Contents/Info.plist"
 cp Resources/AppIcon.icns "$bundle/Contents/Resources/"
-codesign --force --timestamp=none --sign "$signer" "$bundle/Contents/Helpers/finderdesk"
+codesign --force --timestamp=none --options runtime --sign "$signer" "$bundle/Contents/Helpers/finderdesk"
 codesign --force --timestamp=none --options runtime --entitlements Resources/FinderDesk.entitlements --sign "$signer" "$bundle"
 codesign --verify --strict --deep "$bundle"
 destination="$out_dir/FinderDesk.app"
